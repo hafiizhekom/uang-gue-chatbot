@@ -1,0 +1,9 @@
+/graphify-out
+/docs
+/guide
+/.opencode
+AGENTS.md
+.env
+__pycache__/
+*.pyc
+.pytest_cache/

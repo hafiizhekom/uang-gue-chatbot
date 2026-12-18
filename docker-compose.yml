@@ -1,0 +1,19 @@
+services:
+  bot:
+    build: .
+    container_name: uang-gue-bot
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - .:/app
+    networks:
+      - uanggue-api_sail
+
+networks:
+  uanggue-api_sail:
+    external: true
+    name: ${UANGGUE_DOCKER_NETWORK:-uanggue-api_sail}
