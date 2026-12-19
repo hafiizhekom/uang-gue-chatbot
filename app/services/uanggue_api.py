@@ -42,3 +42,43 @@ class UangGueAPIService:
         )
         response.raise_for_status()
         return response.json()
+
+    async def verify_telegram_link(self, token: str, telegram_id: int) -> dict[str, Any] | None:
+        response = await self.client.post(
+            f"{self.base_url}/api/telegram/verify-link",
+            headers=self._headers(),
+            json={"token": token, "telegram_id": telegram_id},
+        )
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        return response.json()
+
+    async def extract_telegram_transaction(
+        self,
+        telegram_id: int,
+        text: str,
+        draft: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        response = await self.client.post(
+            f"{self.base_url}/api/telegram/extract",
+            headers=self._headers(),
+            json={"telegram_id": telegram_id, "text": text, "draft": draft},
+        )
+        if response.status_code == 404:
+            return None
+        response.raise_for_status()
+        return response.json()
+
+    async def create_telegram_transaction(
+        self,
+        telegram_id: int,
+        transaction: dict[str, Any],
+    ) -> dict[str, Any]:
+        response = await self.client.post(
+            f"{self.base_url}/api/telegram/transactions",
+            headers=self._headers(),
+            json={"telegram_id": telegram_id, "transaction": transaction},
+        )
+        response.raise_for_status()
+        return response.json()
