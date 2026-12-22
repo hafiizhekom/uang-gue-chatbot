@@ -1,0 +1,63 @@
+name: Build and Push to Registry
+
+on:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Test Image
+        run: |
+          docker build -t uanggue-bot-prod:latest .
+          # Test apakah FastAPI app bisa di-import di dalam image
+          docker run --rm uanggue-bot-prod:latest python -c "import app.main; print('OK')"
+
+      - name: Docker Login to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Push image to GitHub Container Registry
+        run: |
+          docker tag uanggue-bot-prod:latest ghcr.io/${{ github.repository_owner }}/uang-gue-chatbot:latest
+          docker push ghcr.io/${{ github.repository_owner }}/uang-gue-chatbot:latest
+
+      - name: Copy compose.prod.yml to Server
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          source: "compose.prod.yml"
+          target: "/var/www/uang-gue-bot/"
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ubuntu
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd /var/www/uang-gue-bot
+
+            export DOCKER_IMAGE_NAME=ghcr.io/${{ github.repository_owner }}/uang-gue-chatbot
+
+            echo "${{ secrets.GHCR_READ_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+            docker compose -f compose.prod.yml pull
+            docker compose -f compose.prod.yml up -d --force-recreate
+
+            docker image prune -f

@@ -1,3 +1,5 @@
+import json
+
 from redis.asyncio import Redis
 
 from app.schemas.transaction import PendingTransaction, UserContext
@@ -36,3 +38,15 @@ class StateService:
 
     async def delete_pending_tx(self, tx_id: str) -> None:
         await self.redis.delete(f"pending_tx:{tx_id}")
+
+    async def get_chat_draft(self, chat_id: int) -> dict | None:
+        raw = await self.redis.get(f"tg_draft:{chat_id}")
+        if raw is None:
+            return None
+        return json.loads(raw)
+
+    async def set_chat_draft(self, chat_id: int, draft: dict, ttl_seconds: int = 900) -> None:
+        await self.redis.set(f"tg_draft:{chat_id}", json.dumps(draft), ex=ttl_seconds)
+
+    async def delete_chat_draft(self, chat_id: int) -> None:
+        await self.redis.delete(f"tg_draft:{chat_id}")
